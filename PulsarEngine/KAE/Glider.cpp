@@ -28,7 +28,6 @@ void ExitGlider(Kart::Physics& physics, u8 playerId) {
 
     KAE.gliderYaw = 0.0f;
     KAE.gliderRoll = 0.0f;
-    KAE.gliderPitch = 0.0f;
     KAE.liftMemory = 0.0f;
     
     physics.rotVec1 = Vec3(0, physics.rotVec1.y, 0);
@@ -134,9 +133,9 @@ void UpdateLift(Kart::Movement& movement, Kart::Physics& physics, u8 playerId) {
     KMP::Manager* kmp = KMP::Manager::sInstance;
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
-    if (KAE.gliding < -1) {
+    if (KAE.gliding > -1) {
         const AREA* area = kmp->areaSection->GetHolder(KAE.gliding)->raw;
-        
+
         KAE.upDown = (area->routeId == 1) ? 1.0f : -1.0f;
         KAE.gliderGravity = KAE.upDown * area->setting2 / 100.0f;
     }

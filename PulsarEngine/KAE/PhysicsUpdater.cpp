@@ -20,7 +20,6 @@ void PrevPhysicsState(u8 playerId) {
     KAE.prevShocked = KAE.shocked;
     KAE.prevStar = KAE.star;
     KAE.prevOob = KAE.oob;
-    KAE.prevStopped = KAE.stopped;
     KAE.prevAirSpeedUp = KAE.airSpeedUp;
     KAE.prevAntiGrav = KAE.antiGrav;
 }
@@ -53,14 +52,15 @@ static void EarlyPhysicsUpdate(Kart::Physics& physics, float dt, float maxSpeed,
 
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
-    if (KAE.configGrav && !KAE.isRespawning) ConfigurableGravity(physics, playerId);
-
     AntiGravity(*movement, playerId);
-    if (KAE.antiGrav) {
-        AntiGravPhysics(physics, playerId);
+    if (!KAE.isRespawning) {
+        if (KAE.configGrav) ConfigurableGravity(physics, playerId);
+        if (KAE.pointGrav) PointGravity(physics, playerId);
+        if (KAE.antiGrav) AntiGravPhysics(physics, playerId);
     }
     
-    if (KAE.antiGrav || KAE.configGrav) RespawnInTiltedGravity(physics, playerId);
+    
+    if (KAE.antiGrav || KAE.configGrav || KAE.pointGrav) RespawnInTiltedGravity(physics, playerId);
 
     GliderState(*movement, physics, playerId);
     if (KAE.inGlider) {
@@ -92,7 +92,7 @@ static void EarlyPhysicsUpdate(Kart::Physics& physics, float dt, float maxSpeed,
 
     if (KAE.teleported) RotateSpeedAfterTP(*movement, physics, playerId);
     if (KAE.portal) Teleportation(physics, playerId);
-    if (!KAE.portal) KAE.waitForTeleport = 0;
+    if (!KAE.portal) KAE.tpTimer = 0;
     
     PrevPhysicsState(playerId);
 

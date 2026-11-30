@@ -25,147 +25,141 @@ namespace Race {
 
 // Per-player state KAE
 struct KMPAREAExpander {
-    // AREA detection
-    bool flagPermStay[11];
-    bool flagKCLStay[11];
-    bool flagLatched[11];
-    s16 latchedArea[11];
-
-    s16 conditionalObject;
-    s16 configurableGravity;
-    s16 antiGravity;
-    s16 pointGravity;
-    s16 gliding;
-    s16 wind;
-    s16 airRing;
-    s16 rail;
-    s16 teleport;
-
-    // AREA activation state
-    bool condObj;
-    bool configGrav;
-    bool antiGrav;
-    bool pointGrav;
-    bool glider;
-    bool windy;
-    bool airSpeedUp;
-    bool onRail;
-    bool portal;
+    // Shared Gravity values
+    float upDown;
     bool camera;
 
-    // Mechanic state
-    bool inGlider;
-    bool isRailRiding;
-    bool lastPointReached;
-    bool rotatedinAir;
-    bool isRespawning;
-
-    // Gravity and physics
-    float upDown;
-    float liftMemory;
-    float gliderGravity;
-
-    Vec3 configGravVec;
-    Vec3 antiGravVec;
-    Vec3 upVel;
-    Vec3 sideVel;
-    Vec3 flightDir;
-    Vec3 cameraVec;
-    Vec3 floorNormal;
-    Vec3 floorNormal0;
-
-    // Glider
-    float gliderYaw;
-    float gliderRoll;
-    float gliderPitch;
-
-    // Air boost
-    float airBoosterDuration;
-
-    // Rail riding
-    u16 routeId;
-    u8 nextPoint;
-    u8 firstPoint;
-    float railSpeed;
-    float jumpSpeed;
-    bool jumped;
-    
-    // Teleportation
-    bool teleported;
-    u16 waitForTeleport;
-    u16 waitingTime;
-
-    // Player input
-    float xInput;
-    float yInput;
-    float zInput;
-
-    bool accelerate;
-    bool brake;
-    bool drift;
-    bool hop;
-    bool boost;
-    bool justTricked;
-    bool inATrick;
-    bool mtBoost;
-    bool stopped;
-    bool wall;
-    bool ground;
-    bool air20;
-    bool wheelie;
-
-    // Item and player status
-    bool mega;
-    bool mushroom;
-    bool star;
-    bool shocked;
-    bool feather;
-    bool oob;
-    bool respawn;
-    bool hit;
-    bool tc;
-    bool bullet;
-
-    // Collision
-    u32 kclFlag;
-    u32 wheelFlag;
-
-    // Kart statistics
-    float acceleration;
-    float handling;
-    float handlingSpeed;
-    float baseSpeed;
-    float hardSpeedLimit;
-    float normalSoftSpeedLimit;
-
-    bool statsFound;
-
-    // Previous-frame state
+    // Conditional objects (AREA 0x0C)
+    s16 conditionalObject;
+    bool condObj;
     bool prevCondObj;
-    bool prevInGlider;
-    bool prevHop;
-    bool prevMega;
-    bool prevMushroom;
-    bool prevOnRail;
-    bool prevShocked;
-    bool prevStar;
-    bool prevOob;
-    bool prevStopped;
-    bool prevAirSpeedUp;
-    bool prevAntiGrav;
 
-    float windPower;
-    Vec3 windDir;
-    u16 configGravMode;
+    // Configurable gravity (AREA 0x0D)
+    s16 configurableGravity;
+    bool configGrav;
+    u8 configGravMode;
     u8 configGravCnptIndex;
     float configGravStrength;
-    u16 areaPadding;
-    u16 tpTimer;
-    u8 teleportCnptIndex;
+    Vec3 configGravVec;
+
+    // Anti-gravity (AREA 0x0E)
+    s16 antiGravity;
+    bool antiGrav;
+    bool prevAntiGrav;
+    Vec3 antiGravVec;
+
+    // Point gravity (AREA 0x0F)
+    s16 pointGravity;
+    bool pointGrav;
     u8 pointGravCnptIndex;
     float pointGravFalloff;
     float pointGravStrength;
     Vec3 pointGravVec;
+
+    // Glider (AREA 0x10)
+    s16 gliding;
+    bool glider;
+    bool inGlider;
+    float gliderGravity;
+    float liftMemory;
+    float gliderYaw;
+    float gliderRoll;
+    Vec3 flightDir;
+
+    // Wind (AREA 0x11)
+    s16 wind;
+    bool windy;
+    float windPower;
+    Vec3 windDir;
+
+    // Air boost (AREA 0x12)
+    s16 airRing;
+    bool airSpeedUp;
+    bool prevAirSpeedUp;
+    float airBoosterDuration;
+
+    // Rail ride (AREA 0x13)
+    s16 rail;
+    bool onRail;
+    bool isRailRiding;
+    bool lastPointReached;
+    u8 routeId;
+    u16 nextPoint;
+    u16 firstPoint;
+    float railSpeed;
+    bool jumped;
+    float jumpSpeed;
+    Vec3 upVel;
+    Vec3 sideVel;
+
+    // Teleportation (AREA 0x14)
+    s16 teleport;
+    bool portal;
+    bool teleported;
+    u16 tpTimerFrames;
+    u16 tpTimer;
+    u8 teleportCnptIndex;
+
+    // AREA detection (UpdateAREAFlag, every AREA mechanic)
+    bool flagPermStay[9];
+    bool flagKCLStay[9];
+    bool flagLatched[9];
+    s16 latchedArea[9];
+    u16 areaPadding;
+
+    // Flags
+    bool accelerate;
+    bool brake;
+    bool drift;
+    bool hop;
+    bool wheelie;
+    bool mtBoost;
+
+    bool justTricked;
+    bool inATrick;
+    bool isRespawning;
+
+    bool ground;
+    bool boost;
+    bool wall;
+    bool oob;
+    bool air20;
+    bool respawn;
+    bool hit;
+
+    bool mushroom;
+    bool star;
+    bool mega;
+    bool tc;
+    bool bullet;
+    bool feather;
+    bool stopped;
+    bool shocked;
+
+    float xInput;
+    float yInput;
+    float zInput;
+
+    u32 kclFlag;
+    Vec3 floorNormal;
+    Vec3 floorNormal0;
+
+    // Previous-frame copies (filled in PrevPhysicsState)
+    bool prevOnRail;
+    bool prevHop;
+    bool prevMega;
+    bool prevMushroom;
+    bool prevShocked;
+    bool prevStar;
+    bool prevOob;
+
+    // Stats
+    float handling;
+    float handlingSpeed;
+    float acceleration;
+    float baseSpeed;
+    float hardSpeedLimit;
+    bool statsFound;
 
     KMPAREAExpander();
     void Reset();
@@ -177,7 +171,6 @@ extern float speedFactor;
 // In FrameRaceHook
 // General functions
 void KMPDetector(Kart::Physics* physics, u8 playerId);
-void Effects(const Kart::Status& status, u8 playerId);
 void Safe();
 void KMP(Kart::Sub& sub, u8 playerId);
 void KMPAREAs();
@@ -204,6 +197,8 @@ void RailRideStop(Kart::Movement& movement, u8 playerId);
 // anti gravity
 void AntiGravity(Kart::Movement& movement, u8 playerId);
 void AntiGravPhysics(Kart::Physics& physics, u8 playerId);
+// point gravity
+void PointGravity(Kart::Physics& physics, u8 playerId);
 // teleportation
 void Teleportation(Kart::Physics& physics, u8 playerId);
 void RotateSpeedAfterTP(Kart::Movement& movement, Kart::Physics& physics, u8 playerId);

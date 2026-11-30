@@ -14,9 +14,9 @@ void Wind(Kart::Physics& physics, u8 playerId) {
     KMP::Manager* kmp = KMP::Manager::sInstance;
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
-    if (KAE.wind < -1) {
+    if (KAE.wind > -1) {
         const AREA* area = kmp->areaSection->GetHolder(KAE.wind)->raw;
-        
+
         KAE.windPower = area->setting2 / 100.0f;
         KAE.windDir = area->rotation;
         KAE.windDir.Normalize();

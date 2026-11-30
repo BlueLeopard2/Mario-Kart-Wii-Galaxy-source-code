@@ -17,12 +17,12 @@ void Teleportation(Kart::Physics& physics, u8 playerId) {
     if (KAE.teleport > -1) {
         const AREA* area = kmp->areaSection->GetHolder(KAE.teleport)->raw;
         
-        KAE.tpTimer = area->setting1;
+        KAE.tpTimerFrames = area->setting1;
         KAE.teleportCnptIndex = area->routeId;
     }
 
-    if (KAE.tpTimer < 0) {
-        KAE.tpTimer -= 1;
+    if (KAE.tpTimer < KAE.tpTimerFrames) {
+        KAE.tpTimer += 1;
         return;
     }
 
@@ -43,7 +43,7 @@ void RotateSpeedAfterTP(Kart::Movement& movement, Kart::Physics& physics, u8 pla
     
     SnapSpeedToRotation(movement, physics);
 
-    KAE.waitForTeleport = 0;
+    KAE.tpTimer = 0;
     KAE.teleported = false;
     KAE.flagLatched[8] = false;
 }

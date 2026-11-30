@@ -40,144 +40,143 @@ KMPAREAExpander::KMPAREAExpander() {
 }
 
 void KMPAREAExpander::Reset() {
+    // Shared Gravity values
+    upDown = 0.0f;
+    camera = false;
+
+    // Conditional objects (AREA 0x0C)
+    conditionalObject = -1;
+    condObj = false;
+    prevCondObj = false;
+
+    // Configurable gravity (AREA 0x0D)
+    configurableGravity = -1;
+    configGrav = false;
+    configGravMode = 0;
+    configGravCnptIndex = 0;
+    configGravStrength = 0.0f;
+    configGravVec.x = configGravVec.y = configGravVec.z = 0.0f;
+
+    // Anti-gravity (AREA 0x0E)
+    antiGravity = -1;
+    antiGrav = false;
+    prevAntiGrav = false;
+    antiGravVec.x = antiGravVec.y = antiGravVec.z = 0.0f;
+
+    // Point gravity (AREA 0x0F)
+    pointGravity = -1;
+    pointGrav = false;
+    pointGravCnptIndex = 0;
+    pointGravFalloff = 0.0f;
+    pointGravStrength = 0.0f;
+    pointGravVec.x = pointGravVec.y = pointGravVec.z = 0.0f;
+
+    // Glider (AREA 0x10)
+    gliding = -1;
+    glider = false;
+    inGlider = false;
+    gliderGravity = 0.0f;
+    liftMemory = 0.0f;
+    gliderYaw = 0.0f;
+    gliderRoll = 0.0f;
+    flightDir.x = flightDir.y = flightDir.z = 0.0f;
+
+    // Wind (AREA 0x11)
+    wind = -1;
+    windy = false;
+    windPower = 0.0f;
+    windDir.x = windDir.y = windDir.z = 0.0f;
+
+    // Air boost (AREA 0x12)
+    airRing = -1;
+    airSpeedUp = false;
+    prevAirSpeedUp = false;
+    airBoosterDuration = 0.0f;
+
+    // Rail ride (AREA 0x13)
+    rail = -1;
+    onRail = false;
+    isRailRiding = false;
+    lastPointReached = false;
+    routeId = 0;
+    nextPoint = 0;
+    firstPoint = 0;
+    railSpeed = 0.0f;
+    jumped = false;
+    jumpSpeed = 0.0f;
+    upVel.x = upVel.y = upVel.z = 0.0f;
+    sideVel.x = sideVel.y = sideVel.z = 0.0f;
+
+    // Teleportation (AREA 0x14)
+    teleport = -1;
+    portal = false;
+    teleported = false;
+    tpTimerFrames = 0;
+    tpTimer = 0;
+    teleportCnptIndex = 0;
+
+    // AREA detection (UpdateAREAFlag, every AREA mechanic)
     memset(flagPermStay, false, sizeof(flagPermStay));
     memset(flagKCLStay, false, sizeof(flagKCLStay));
     memset(flagLatched, false, sizeof(flagLatched));
     memset(latchedArea, -1, sizeof(latchedArea));
+    areaPadding = 0;
 
-    conditionalObject = -1;
-    configurableGravity = -1;
-    antiGravity = -1;
-    pointGravity = -1;
-    gliding = -1;
-    wind = -1;
-    airRing = -1;
-    rail = -1;
-    teleport = -1;
-
-    condObj = false;
-
-    antiGrav = false;
-    configGrav = false;
-    glider = false;
-    pointGrav = false;
-    inGlider = false;
-
-    windy = false;
-    airSpeedUp = false;
-
-    onRail = false;
-    isRailRiding = false;
-    lastPointReached = false;
-
-    routeId = 0;
-    nextPoint = 0;
-    firstPoint = 0;
-    jumpSpeed = 0.0f;
-    railSpeed = 0.0f;
-
-    portal = false;
-
-    camera = false;
-    upDown = 0.0f;
-
-    isRespawning = false;
-
-    liftMemory = 0.0f;
-
-    gliderGravity = 0.0f;
-
-    gliderYaw = 0.0f;
-    gliderRoll = 0.0f;
-    gliderPitch = 0.0f;
-
-    upVel.x = upVel.y = upVel.z = 
-    sideVel.x = sideVel.y = sideVel.z = 
-    configGravVec.x = configGravVec.y = configGravVec.z =
-    pointGravVec.x = pointGravVec.y = pointGravVec.z =
-    antiGravVec.x = antiGravVec.y = antiGravVec.z =
-    flightDir.x = flightDir.y = flightDir.z =
-    cameraVec.x = cameraVec.y = cameraVec.z =
-    floorNormal.x = floorNormal.y = floorNormal.z = 
-    floorNormal0.x = floorNormal0.y = floorNormal0.z = 0.0f;
-
-    rotatedinAir = false;
-
-    airBoosterDuration = 0.0f;
-
+    // Flags
     accelerate = false;
     brake = false;
     drift = false;
     hop = false;
-    boost = false;
+    wheelie = false;
+    mtBoost = false;
+
     justTricked = false;
     inATrick = false;
-    mtBoost = false;
-    stopped = false;
-    wall = false;
-    ground = false;
-    air20 = false;
-    wheelie = false;
+    isRespawning = false;
 
-    mega = false;
-    mushroom = false;
-    star = false;
-    shocked = false;
-    feather = false;
+    ground = false;
+    boost = false;
+    wall = false;
     oob = false;
+    air20 = false;
     respawn = false;
     hit = false;
+
+    mushroom = false;
+    star = false;
+    mega = false;
     tc = false;
     bullet = false;
-
-    kclFlag = 0;
-    wheelFlag = 0;
-
-    acceleration = 0.0f;
-    handling = 0.0f;
-    handlingSpeed = 0.0f;
-    baseSpeed = 0.0f;
-    hardSpeedLimit = 0.0f;
+    feather = false;
+    stopped = false;
+    shocked = false;
 
     xInput = 0.0f;
     yInput = 0.0f;
     zInput = 0.0f;
 
-    prevInGlider = false;
+    kclFlag = 0;
+    floorNormal.x = floorNormal.y = floorNormal.z = 0.0f;
+    floorNormal0.x = floorNormal0.y = floorNormal0.z = 0.0f;
+
+    // Previous-frame copies (filled in PrevPhysicsState)
+    prevOnRail = false;
     prevHop = false;
     prevMega = false;
     prevMushroom = false;
-    prevOnRail = false;
     prevShocked = false;
     prevStar = false;
     prevOob = false;
-    prevStopped = false;
-    
-    prevAirSpeedUp = false;
-    prevAntiGrav = false;
-    prevCondObj = false;
-    teleported = false;
 
-    waitForTeleport = 0;
-    waitingTime = 0;
-
-    jumped = false;
-
+    // Stats
+    handling = 0.0f;
+    handlingSpeed = 0.0f;
+    acceleration = 0.0f;
+    baseSpeed = 0.0f;
+    hardSpeedLimit = 0.0f;
     statsFound = false;
 
-    windPower = 0.0f;
-    windDir.x = windDir.y = windDir.z = 0.0f;
-    configGravMode = 0;
-    configGravCnptIndex = 0;
-    configGravStrength = 0.0f;
-    areaPadding = 0;
-    tpTimer = 0;
-    teleportCnptIndex = 0;
-    pointGravCnptIndex = 0;
-    pointGravFalloff = 0.0f;
-    pointGravStrength = 0.0f;
-
-    kmRuntimeWrite16A(0x808B5AE8, 0x3F00);
+    kmRuntimeWrite16A(0x808B5AE8, 0x3F00); // normal wheelie steepness (anti-gravity) [Gab]
 }
 
 bool UpdateAREAFlag(s16 areaIndex, bool prevFlag, u8 playerId, u8 mechNum) {
@@ -197,7 +196,7 @@ bool UpdateAREAFlag(s16 areaIndex, bool prevFlag, u8 playerId, u8 mechNum) {
 
     if (areaIndex >= 0) {
         const AREA* area = kmp->areaSection->GetHolder(areaIndex)->raw;
-        
+
         KAE.areaPadding = area->padding;
     }
 
