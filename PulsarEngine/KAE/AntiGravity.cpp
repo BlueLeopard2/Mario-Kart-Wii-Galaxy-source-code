@@ -53,7 +53,6 @@ void ApplyWheelSuspensionAntiGrav(Kart::Physics* physics, const Vec3& suspTop, c
 kmBranch(0x805b6150, ApplyWheelSuspensionAntiGrav);
 
 void AntiGravity(Kart::Movement& movement, u8 playerId) {
-    // TODO: Make first rotation possible
     KMP::Manager* kmp = KMP::Manager::sInstance;
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
@@ -69,7 +68,7 @@ void AntiGravity(Kart::Movement& movement, u8 playerId) {
             KAE.antiGravVec = MultiplyVecByFloat(KAE.floorNormal, -antiGravityStrength);
         }
     }
-    else if (!KAE.antiGrav && KAE.prevAntiGrav) {
+    else if (KAE.prevAntiGrav) {
         kmRuntimeWrite16A(0x808B5AE8, 0x3F00); // normal wheelie steepness [Gab]
         KAE.camera = false;
     }
@@ -84,20 +83,22 @@ void AntiGravPhysics(Kart::Physics& physics, u8 playerId) {
     physics.gravity = 0.0f;
 
     if (KAE.hit) {
-        float speed0 = VecLength(physics.speed0);
-        if (speed0 > 1.0f) {
+        const float speed0Length = VecLength(physics.speed0);
+        if (speed0Length > 1.0f) {
             Vec3 worldUp = WorldUp();
 
             Quat rotation;
             rotation.MakeVectorRotation(worldUp, KAE.floorNormal);
             rotation.Normalise();
 
-            Vec3 rotatedSpeed;
-            rotation.RotateVector(physics.speed0, rotatedSpeed);
-            rotation.RotateVector(physics.speed1Adj, rotatedSpeed);
-            rotation.RotateVector(physics.speed2, rotatedSpeed);
-            rotation.RotateVector(physics.speed3, rotatedSpeed);
-            physics.speed0 = rotatedSpeed;
+            Vec3 rotatedSpeed0, rotatedSpeed2, rotatedSpeed3;
+            rotation.RotateVector(physics.speed0, rotatedSpeed0);
+            rotation.RotateVector(physics.speed2, rotatedSpeed2);
+            rotation.RotateVector(physics.speed3, rotatedSpeed3);
+
+            physics.speed0 = rotatedSpeed0;
+            physics.speed2 = rotatedSpeed2;
+            physics.speed3 = rotatedSpeed3;
         }
     }
 

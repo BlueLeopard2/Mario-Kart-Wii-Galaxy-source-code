@@ -10,53 +10,47 @@
 namespace MKWG {
 namespace Race {
 
-void EnterGlider(Kart::Physics& physics, u8 playerId) {
+void EnterGlider(Kart::Movement& movement, Kart::Physics& physics, u8 playerId) {
+    Kart::MovementBike& bike = static_cast<Kart::MovementBike&>(movement);
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
     KAE.inGlider = true;
-
     KAE.flightDir = GetForward(physics.mainRot);
+
+    bike.field_0x2AC = 0;
 }
 
 void ExitGlider(Kart::Physics& physics, u8 playerId) {
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
     KAE.inGlider = false;
+    KAE.flagLatched[4] = false;
 
     KAE.gliderYaw = 0.0f;
     KAE.gliderRoll = 0.0f;
     KAE.gliderPitch = 0.0f;
     KAE.liftMemory = 0.0f;
+    
     physics.rotVec1 = Vec3(0, physics.rotVec1.y, 0);
     physics.rotVec0.y = 0;
 }
 
-void GliderState(Kart::Physics& physics, u8 playerId) {
-    KMP::Manager* kmp = KMP::Manager::sInstance;
-    if (!kmp) return;
+void GliderState(Kart::Movement& movement, Kart::Physics& physics, u8 playerId) {
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
-    if (KAE.inGlider && (KAE.ground || KAE.oob)) {
-       ExitGlider(physics, playerId);
-    }
-    else if (KAE.glider && !KAE.inGlider && !KAE.ground) {
-        EnterGlider(physics, playerId);
-    }
+    if (KAE.gliding < 0 && (KAE.ground || KAE.oob)) KAE.flagLatched[4] = false;
 
+    const bool shouldGlide = KAE.glider && KAE.air20 && !KAE.oob;
 
-    if (!kmp->areaSection->GetHolder(KAE.gliding)) return;
-    if (kmp->areaSection->GetHolder(KAE.gliding)->raw->routeId == 2) {
-        ExitGlider(physics, playerId);
-    }
+    if (shouldGlide && !KAE.inGlider) EnterGlider(movement, physics, playerId);
+    else if (!shouldGlide && KAE.inGlider) ExitGlider(physics, playerId);
 }
 
 void GliderMovement(Kart::Movement& movement, u8 playerId) {
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
-    const float dt = 1.0f / 60.0f;
-
     float gliderSpeed = movement.engineSpeed;
-    float targetSpeed = GetTargetSpeed(KAE.baseSpeed, KAE.mega, KAE.tc, KAE.star, KAE.mushroom, KAE.mtBoost, false, KAE.shocked, false, KAE.feather);
+    float targetSpeed = GetTargetSpeed(KAE);
     float speedChange = 5.0f/6.0f * KAE.acceleration;
     float gliderBonusSpeed = 0.0f;
 
@@ -64,13 +58,18 @@ void GliderMovement(Kart::Movement& movement, u8 playerId) {
         targetSpeed = KAE.hardSpeedLimit;
         speedChange = KAE.hardSpeedLimit / KAE.baseSpeed;
     }
+    const float steerSlowdown = 0.9f;   // speed multiplier at full steering
+    const float pitchSlowdown = 0.75f;  // speed multiplier at full up-pitch
+
     if (Abs(KAE.xInput) > 0.1f) {
-        targetSpeed *= (1/Abs(KAE.xInput)) * 0.9f;
-        speedChange *= (1/Abs(KAE.xInput)) * 0.9f;
+        const float factor = 1.0f - (1.0f - steerSlowdown) * Abs(KAE.xInput);
+        targetSpeed *= factor;
+        speedChange *= factor;
     }
     if (KAE.yInput < -0.1f) {
-        targetSpeed *= (1/Abs(KAE.yInput)) * 0.75f;
-        speedChange *= (1/Abs(KAE.yInput)) * 0.75f;
+        const float factor = 1.0f - (1.0f - pitchSlowdown) * Abs(KAE.yInput);
+        targetSpeed *= factor;
+        speedChange *= factor;
     }
      
     if (gliderSpeed <= targetSpeed) {
@@ -86,19 +85,6 @@ void GliderMovement(Kart::Movement& movement, u8 playerId) {
 
     movement.engineSpeed = gliderSpeed + gliderBonusSpeed;
 }
-
-/*void UpdatePitch(Kart::Physics& physics, u8 playerId) {
-    KMPAREAExpander& KAE = KMPAREAExpand[playerId];
-
-    const float maxPitch = 0.18f;
-    const float pitchResponse = 0.16f;
-
-    float targetPitch = KAE.zInput * maxPitch;
-
-    KAE.pitchMemory += (targetPitch - KAE.pitchMemory) * pitchResponse;
-
-    physics.rotVec1.x = KAE.pitchMemory;
-}*/
 
 void UpdateYaw(Kart::Physics& physics, u8 playerId) {
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
@@ -130,7 +116,7 @@ void UpdateFlightDirection(Kart::Movement& movement, Kart::Physics& physics, u8 
 
     Vec3 forward = GetForward(physics.mainRot);
 
-    const float follow = 0.03f;
+    const float follow = 0.06f;
 
     KAE.flightDir = AddVec(KAE.flightDir, MultiplyVecByFloat(SubVec(forward, KAE.flightDir), follow));
     KAE.flightDir.Normalize();
@@ -148,21 +134,23 @@ void UpdateLift(Kart::Movement& movement, Kart::Physics& physics, u8 playerId) {
     KMP::Manager* kmp = KMP::Manager::sInstance;
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
-    if (KAE.glider) {
-        KAE.upDown = (kmp->areaSection->GetHolder(KAE.gliding)->raw->routeId == 1) ? 1.0f : -1.0f;
-        KAE.gliderGravity = KAE.upDown * kmp->areaSection->GetHolder(KAE.gliding)->raw->setting2 / 100.0f;
+    if (KAE.gliding < -1) {
+        const AREA* area = kmp->areaSection->GetHolder(KAE.gliding)->raw;
+        
+        KAE.upDown = (area->routeId == 1) ? 1.0f : -1.0f;
+        KAE.gliderGravity = KAE.upDown * area->setting2 / 100.0f;
     }
     
     const float liftCoeff = 0.0003f;
-    const float targetSpeed = GetTargetSpeed(KAE.baseSpeed, KAE.mega, KAE.tc, KAE.star, KAE.mushroom, KAE.mtBoost, false, KAE.shocked, false, KAE.feather);
+    const float targetSpeed = GetTargetSpeed(KAE);
 
     float speedCoeff = (movement.engineSpeed / targetSpeed) * 60.0f;
-    speedCoeff = Clamp(speedCoeff, 30.0f, 60.0f);
+    speedCoeff = Clamp(speedCoeff, 0.0f, 60.0f);
 
-    float targetLift = (liftCoeff * Pow(speedCoeff, 2)) * KAE.yInput;
+    float targetLift = (liftCoeff * Pow(speedCoeff, 2)) * -KAE.yInput;
 
     float response = 0.3f;
-    if (targetLift * KAE.liftMemory < 0.0f) response = 0.5f;
+    if (targetLift * KAE.liftMemory > 0.0f) response = 0.5f;
 
     KAE.liftMemory += (targetLift - KAE.liftMemory) * response;
 

@@ -4,6 +4,7 @@
 #include <MarioKartWii/Kart/KartSub.hpp>
 #include <MarioKartWii/KMP/KMPManager.hpp>
 #include <KAE/KMPAREAExpander.hpp>
+#include <core/rvl/OS/OS.hpp>
 
 // This is where most of the mechanics get applied. EarlyPhysicsUpdate runs once per frame for every player (Also CPUs)
 namespace MKWG {
@@ -13,6 +14,15 @@ void PrevPhysicsState(u8 playerId) {
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
     KAE.prevOnRail = (KAE.onRail && KAE.ground);
+    KAE.prevHop = KAE.hop;
+    KAE.prevMega = KAE.mega;
+    KAE.prevMushroom = KAE.mushroom;
+    KAE.prevShocked = KAE.shocked;
+    KAE.prevStar = KAE.star;
+    KAE.prevOob = KAE.oob;
+    KAE.prevStopped = KAE.stopped;
+    KAE.prevAirSpeedUp = KAE.airSpeedUp;
+    KAE.prevAntiGrav = KAE.antiGrav;
 }
 
 static void EarlyPhysicsUpdate(Kart::Physics& physics, float dt, float maxSpeed, int air) {
@@ -43,11 +53,16 @@ static void EarlyPhysicsUpdate(Kart::Physics& physics, float dt, float maxSpeed,
 
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
-    ConfigurableGravity(physics, playerId);
+    if (KAE.configGrav && !KAE.isRespawning) ConfigurableGravity(physics, playerId);
 
-    if (KAE.antiGrav) AntiGravPhysics(physics, playerId);
-    if (KAE.pointGrav || KAE.antiGrav || KAE.configGrav) RespawnInTiltedGravity(physics, playerId);
+    AntiGravity(*movement, playerId);
+    if (KAE.antiGrav) {
+        AntiGravPhysics(physics, playerId);
+    }
+    
+    if (KAE.antiGrav || KAE.configGrav) RespawnInTiltedGravity(physics, playerId);
 
+    GliderState(*movement, physics, playerId);
     if (KAE.inGlider) {
         GliderMovement(*movement, playerId);
         UpdateYaw(physics, playerId);
@@ -56,9 +71,14 @@ static void EarlyPhysicsUpdate(Kart::Physics& physics, float dt, float maxSpeed,
         UpdateLift(*movement, physics, playerId);
     }
 
-    if (KAE.onRail && KAE.ground && !KAE.isRailRiding && !KAE.lastPointReached && !KAE.jumped) RailRideStart(physics, playerId);
-    if (KAE.isRailRiding && !KAE.lastPointReached && KAE.onRail) {
+    AirBoost(*movement, playerId);
+    
+    if (KAE.windy) Wind(physics, playerId);
+
+    if (KAE.onRail && KAE.ground && !KAE.isRailRiding && !KAE.lastPointReached && !KAE.jumped) RailRideStart(*movement, physics, playerId);
+    if (KAE.isRailRiding && !KAE.lastPointReached && KAE.onRail && !KAE.jumped) {
         RailRidePhysics(physics, *movement, playerId);
+        RailRideCorrection(physics, playerId);
         RailRideRotation(physics, playerId);
 
         RailRideJumpStart(inputState, physics, *movement, *status, playerId);
@@ -67,10 +87,12 @@ static void EarlyPhysicsUpdate(Kart::Physics& physics, float dt, float maxSpeed,
         DetermineNextPoint(physics, *movement, playerId);
     }
     if (KAE.jumped) RailRideJumpPhysics(*movement, physics, *status, playerId);
-    if ((KAE.air20 || !KAE.onRail) && !KAE.jumped) RailRideReset(*movement, playerId);
+    if ((!KAE.onRail || (KAE.air20) && !KAE.isRailRiding) && !KAE.jumped) RailRideReset(*movement, playerId);
+    if (!KAE.ground) KAE.lastPointReached = false;
 
     if (KAE.teleported) RotateSpeedAfterTP(*movement, physics, playerId);
     if (KAE.portal) Teleportation(physics, playerId);
+    if (!KAE.portal) KAE.waitForTeleport = 0;
     
     PrevPhysicsState(playerId);
 

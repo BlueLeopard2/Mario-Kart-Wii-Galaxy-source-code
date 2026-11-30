@@ -14,7 +14,7 @@ struct AREA {
     u16 setting2; //0x2a
     u8 routeId; //0x2c
     u8 enemyRouteId; //0x2d
-    u16 unknown_0x2e;
+    u16 padding;
 }; //total size 0x30
 
 typedef struct KMPBlock<AREA> AREABlock;

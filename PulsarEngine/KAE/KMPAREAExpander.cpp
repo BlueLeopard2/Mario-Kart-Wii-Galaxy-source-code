@@ -33,14 +33,17 @@ namespace Race {
 
 kmRuntimeUse(0x808B5AE8); //wheelie steepness changer, used for anti-gravity [Gab]
 KMPAREAExpander KMPAREAExpand[12];
+float speedFactor = 1.0f;
 
 KMPAREAExpander::KMPAREAExpander() {
     Reset();
 }
 
 void KMPAREAExpander::Reset() {
-    memset(flagPermStay, 0, sizeof(flagPermStay));
-    memset(flagKCLStay, 0, sizeof(flagKCLStay));
+    memset(flagPermStay, false, sizeof(flagPermStay));
+    memset(flagKCLStay, false, sizeof(flagKCLStay));
+    memset(flagLatched, false, sizeof(flagLatched));
+    memset(latchedArea, -1, sizeof(latchedArea));
 
     conditionalObject = -1;
     configurableGravity = -1;
@@ -66,7 +69,12 @@ void KMPAREAExpander::Reset() {
     onRail = false;
     isRailRiding = false;
     lastPointReached = false;
+
+    routeId = 0;
+    nextPoint = 0;
+    firstPoint = 0;
     jumpSpeed = 0.0f;
+    railSpeed = 0.0f;
 
     portal = false;
 
@@ -86,6 +94,7 @@ void KMPAREAExpander::Reset() {
     upVel.x = upVel.y = upVel.z = 
     sideVel.x = sideVel.y = sideVel.z = 
     configGravVec.x = configGravVec.y = configGravVec.z =
+    pointGravVec.x = pointGravVec.y = pointGravVec.z =
     antiGravVec.x = antiGravVec.y = antiGravVec.z =
     flightDir.x = flightDir.y = flightDir.z =
     cameraVec.x = cameraVec.y = cameraVec.z =
@@ -134,10 +143,6 @@ void KMPAREAExpander::Reset() {
     yInput = 0.0f;
     zInput = 0.0f;
 
-    routeId = 0;
-    nextPoint = 0;
-    direction = true;
-
     prevInGlider = false;
     prevHop = false;
     prevMega = false;
@@ -160,61 +165,93 @@ void KMPAREAExpander::Reset() {
 
     statsFound = false;
 
+    windPower = 0.0f;
+    windDir.x = windDir.y = windDir.z = 0.0f;
+    configGravMode = 0;
+    configGravCnptIndex = 0;
+    configGravStrength = 0.0f;
+    areaPadding = 0;
+    tpTimer = 0;
+    teleportCnptIndex = 0;
+    pointGravCnptIndex = 0;
+    pointGravFalloff = 0.0f;
+    pointGravStrength = 0.0f;
+
     kmRuntimeWrite16A(0x808B5AE8, 0x3F00);
 }
 
 bool UpdateAREAFlag(s16 areaIndex, bool prevFlag, u8 playerId, u8 mechNum) {
-    const Raceinfo* raceInfo = Raceinfo::sInstance;
     KMP::Manager* kmp = KMP::Manager::sInstance;
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
+    const bool canLatch = (mechNum != 0);
+
     if (areaIndex < 0) {
+        KAE.flagPermStay[mechNum] = false;
+        KAE.flagKCLStay[mechNum] = false;
+    }
+
+    // outside every AREA, a latched mechanic keeps using the padding of the AREA that latched it
+    if (areaIndex < 0 && canLatch && KAE.flagLatched[mechNum]) areaIndex = KAE.latchedArea[mechNum];
+    if (areaIndex < 0) return false;
+
+    if (areaIndex >= 0) {
+        const AREA* area = kmp->areaSection->GetHolder(areaIndex)->raw;
+        
+        KAE.areaPadding = area->padding;
+    }
+
+    // unlatch AREA
+    if (areaIndex >= 0 && canLatch && (KAE.areaPadding & 0x2000)) {
+        KAE.flagLatched[mechNum] = false;
         KAE.flagPermStay[mechNum] = false;
         KAE.flagKCLStay[mechNum] = false;
         return false;
     }
 
-    u8 checkpointCheck = kmp->areaSection->GetHolder(areaIndex)->raw->camera;
-    u16 padding = kmp->areaSection->GetHolder(areaIndex)->raw->unknown_0x2e;
-    u8 targetKCL = padding & 0xFF;
-    u32 targetKCLFlag = 1u << targetKCL;
+    const u8 lowByte = KAE.areaPadding & 0xFF;
+    const bool hasKCLFilter = (lowByte != 0xFF);
+    const u32 targetKCLFlag = hasKCLFilter ? (1u << (lowByte & 0x1F)) : 0;
 
+    static const u32 KCL_MASK_OFFROAD = 0x4 | 0x8 | 0x10;
+    static const u32 KCL_MASK_BOOST   = 0x40 | 0x80;
+    static const u32 KCL_MASK_WALL    = 0x1000 | 0x2000 | 0x8000 | 0x100000 | 0x2000000 | 0x40000000 | 0x80000000;
 
-    if (padding & 0x100 && !KAE.ground) return false; // only when on ground
-    if (padding & 0x200 && (KAE.ground || !KAE.air20)) return false; // only when in air
-    if (padding & 0x800 && KAE.justTricked) return false;
-    
-    if (KAE.flagPermStay[mechNum]) return true;
-    if (prevFlag && KAE.hit) return true;
+    const bool boostPanel = (KAE.areaPadding & 0x20) != 0 && (KAE.kclFlag & KCL_MASK_BOOST) != 0;
+    const bool offRoad    = (KAE.areaPadding & 0x40) != 0 && (KAE.kclFlag & KCL_MASK_OFFROAD) != 0;
+    const bool wall       = (KAE.areaPadding & 0x80) != 0 && (KAE.kclFlag & KCL_MASK_WALL) != 0;
 
-    bool offRoad = false;
-    bool boostPanel = false;
-    bool wall = false;
-    if ((padding & 0x40) && (KAE.kclFlag == 0x4 || KAE.kclFlag == 0x8 || KAE.kclFlag == 0x10)) {
-        offRoad = true;
-    }
-    if ((padding & 0x20) && (KAE.kclFlag == 0x40 || KAE.kclFlag == 0x80)) {
-        boostPanel = true;
-    }
-    if ((padding & 0x80) && (KAE.kclFlag == 0x1000 || KAE.kclFlag == 0x2000 || KAE.kclFlag == 0x8000 || KAE.kclFlag == 0x100000 || KAE.kclFlag == 0x2000000 || KAE.kclFlag == 0x40000000 || KAE.kclFlag == 0x80000000)) {
-        wall = true;
-    }
+    bool flag = false;
 
-    if (targetKCL != 0xFF) {
-        if (KAE.kclFlag != 0 && (padding & 0x4000)) KAE.flagKCLStay[mechNum] = (((KAE.kclFlag & targetKCLFlag) != 0) || offRoad || boostPanel || wall); // if 14th bit is true, mechanic stays activated until different KCL type is touched
+    if (KAE.flagPermStay[mechNum]) flag = true;
+
+    else if ((KAE.areaPadding & 0x100) && !KAE.ground) flag = false;                       // only when on ground
+    else if ((KAE.areaPadding & 0x200) && (KAE.ground || !KAE.air20)) flag = false;  // only when in air
+    else if ((KAE.areaPadding & 0x800) && KAE.justTricked) flag = false;
+    else if (prevFlag && KAE.hit) flag = true;
+    else if (hasKCLFilter) {
+        // if 14th bit is true, mechanic stays activated until a different KCL type is touched
+        if (KAE.kclFlag != 0 && (KAE.areaPadding & 0x4000))
+            KAE.flagKCLStay[mechNum] = ((KAE.kclFlag & targetKCLFlag) != 0) || offRoad || boostPanel || wall;
+
         if ((KAE.kclFlag & targetKCLFlag) != 0) {
-            if (padding & 0x8000) KAE.flagPermStay[mechNum] = true;
-            return true;
+            if (KAE.areaPadding & 0x8000) KAE.flagPermStay[mechNum] = true;
+            flag = true;
         }
-        if (KAE.flagKCLStay[mechNum]) return true;
-
-        if (offRoad || boostPanel || wall) return true;
-        return false;
+        else flag = KAE.flagKCLStay[mechNum] || offRoad || boostPanel || wall;
+    }
+    else {
+        if (KAE.areaPadding & 0x8000) KAE.flagPermStay[mechNum] = true;
+        flag = true;
     }
 
-    if (padding & 0x8000) KAE.flagPermStay[mechNum] = true;
+    // only a real hit inside the AREA can set the latch
+    if (flag && areaIndex >= 0 && canLatch && (KAE.areaPadding & 0x1000)) {
+        KAE.flagLatched[mechNum] = true;
+        KAE.latchedArea[mechNum] = areaIndex;
+    }
 
-    return true;
+    return flag;
 }
 
 void KMPDetector(Kart::Physics* physics, u8 playerId) {
@@ -258,7 +295,7 @@ void Flags(const Kart::Status& status, u8 playerId) {
     KAE.wheelie     = (bitfield0 & 0x20000000) != 0;
     KAE.mtBoost     = (bitfield1 & 0x100000) != 0;
 
-   // KAE.pmtBoost    = movement.driftState == 4;
+   //KAE.pmtBoost    = movement.driftState == 4;
     
     KAE.justTricked = (bitfield1 & 0x20) != 0;
     KAE.inATrick    = (bitfield1 & 0x40) != 0;
@@ -274,12 +311,12 @@ void Flags(const Kart::Status& status, u8 playerId) {
     KAE.mushroom    = (bitfield0 & 0x4000000) != 0;
     KAE.star        = (bitfield1 & 0x80000000) != 0;
     KAE.mega        = (bitfield2 & 0x8000) != 0 || (bitfield2 & 0x20000000) != 0;
-    KAE.tc          = (bitfield2 & 20000000) != 0;
+    KAE.tc          = (bitfield2 & 0x20000000) != 0;
     KAE.bullet      = (bitfield2 & 0x8000000) != 0;
     KAE.feather     = (bitfield1 & 0x4000) != 0;
     KAE.stopped     = (bitfield2 & 0x40000) != 0;
     KAE.shocked     = (bitfield2 & 0x80) != 0 || (bitfield2 & 0x10000) != 0;
- 
+
     KAE.xInput = status.stickX;
     KAE.yInput = status.stickY;
     if (status.airtime >= 2 && (!status.bool_0x96 || status.airtime > 19)) KAE.zInput = controllerHolder.inputStates[0].stick.z;
@@ -296,6 +333,34 @@ void Flags(const Kart::Status& status, u8 playerId) {
     if (floorData.floorNor.x != 0.0f || floorData.floorNor.y != 0.0f || floorData.floorNor.z != 0.0f) KAE.floorNormal0 = floorData.floorNor;
 }
 
+float GetTargetSpeed(KMPAREAExpander& KAE) {
+    float speed = KAE.baseSpeed;
+
+    if (KAE.mega || KAE.tc) speed = 95.0f * speedFactor;
+    if (KAE.star) speed = 105.0f * speedFactor;
+    if (KAE.feather) speed = 85;
+    if (KAE.mushroom) speed *= 1.4f;
+    if (!KAE.mushroom && KAE.mtBoost) speed *= 1.2f;
+    // purple mt should be *=1.32f
+    if (KAE.shocked) speed *= 0.7f;
+
+    return speed;
+}
+
+float GetTargetAcceleration(KMPAREAExpander& KAE) {
+    float acceleration = KAE.acceleration;
+    
+    if (KAE.mega || KAE.tc) acceleration *= 7.0f;
+    if (KAE.star) acceleration *= 7.0f;
+    if (KAE.feather) acceleration = 85.0f;
+    if (KAE.mushroom) acceleration *= 7.0f;
+    if (!KAE.mushroom && KAE.mtBoost) acceleration *= 7.0f;
+    // purple mt should be *=1.32f
+    if (KAE.shocked) acceleration *= 0.7f;
+
+    return acceleration;
+}
+
 void FindStats(const Kart::Status& status, Kart::Movement* movement, u8 playerId) {
     const Kart::Stats& stats = status.link->GetStats();
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
@@ -308,20 +373,6 @@ void FindStats(const Kart::Status& status, Kart::Movement* movement, u8 playerId
     KAE.baseSpeed = stats.baseSpeed;
     KAE.hardSpeedLimit = movement->hardSpeedLimit;
     KAE.statsFound = true;
-}
-
-void PrevState(u8 playerId) {
-    KMPAREAExpander& KAE = KMPAREAExpand[playerId];
-
-    KAE.prevHop = KAE.hop;
-    KAE.prevMega = KAE.mega;
-    KAE.prevMushroom = KAE.mushroom;
-    KAE.prevShocked = KAE.shocked;
-    KAE.prevStar = KAE.star;
-    KAE.prevOob = KAE.oob;
-    KAE.prevStopped = KAE.stopped;
-    KAE.prevAirSpeedUp = KAE.airSpeedUp;
-    KAE.prevAntiGrav = KAE.antiGrav;
 }
 
 void Safe() {
@@ -351,14 +402,6 @@ void KMP(Kart::Sub& sub, u8 playerId) {
     FindStats(*status, movement, playerId);
 
     KMPDetector(physics, playerId);
-
-    AntiGravity(*movement, playerId);
-    GliderState(*physics, playerId);
-
-    AirBoost(*movement, playerId);
-    Wind(*physics, playerId);
-
-    PrevState(playerId);
 }
 
 void KMPAREAs() {

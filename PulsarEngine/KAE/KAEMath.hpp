@@ -23,7 +23,7 @@ static inline float Abs(float x) {
     return x < 0.0f ? -x : x;
 }
 
-static inline float Pow(float x, u8 y) {
+static inline float Pow(float x, s8 y) {
     if (y == 0) return 1.0f;
     float z = 1;
 
@@ -149,20 +149,6 @@ static inline float GetUpSpeed(const Vec3 speed, Quat rot) {
 }
 
 // Different
-static inline float GetTargetSpeed(float baseSpeed, bool mega, bool tc, bool star, bool mushroom, bool mt, bool pmt, bool shrunk, bool crushed, bool feather) {
-    float speed = baseSpeed;
-
-    if (mega || tc) speed = 95.0f;
-    if (star) speed = 105.0f;
-    if (feather) speed = 85;
-    if (mushroom) speed *= 1.4f;
-    if (!mushroom && mt) speed *= 1.2f;
-    if (! mushroom && pmt) speed *= 1.32f;
-    if (shrunk || crushed) speed *= 0.7f;
-
-    return speed;
-}
-
 static inline void SnapSpeedToRotation(Kart::Movement& movement, Kart::Physics& physics) {
     Vec3 forward = GetForward(physics.mainRot);
     float len2D = EGG::Math::Sqrt(forward.x * forward.x + forward.z * forward.z);
@@ -239,55 +225,14 @@ static inline void MatchRollToGround(Kart::Physics& physics, Vec3 groundNor) {
     physics.mainRot.Normalise();
 }
 
-static inline void FindSmallest2(float array[], u8 size, u8& smallestIndex, u8& secondSmallestIndex) {
-    smallestIndex = 0;
-    secondSmallestIndex = 1;
-
-    if (array[secondSmallestIndex] < array[smallestIndex]) {
-        u8 temp = smallestIndex;
-        smallestIndex = secondSmallestIndex;
-        secondSmallestIndex = temp;
-    }
-
-    for (u8 i = 2; i < size; i++) {
-        if (array[i] < array[smallestIndex]) {
-            secondSmallestIndex = smallestIndex;
-            smallestIndex = i;
-        }
-        else if (array[i] < array[secondSmallestIndex]) {
-            secondSmallestIndex = i;
-        }
-    }
-}
-
-static inline void FindSmallest2Index(float array[], u8 size, u8& smallestIndex, u8& secondSmallestIndex) {
-    smallestIndex = 0;
-    secondSmallestIndex = 1;
-
-    if (array[secondSmallestIndex] < array[smallestIndex]) {
-        u8 temp = smallestIndex;
-        smallestIndex = secondSmallestIndex;
-        secondSmallestIndex = temp;
-    }
-
-    for (u8 i = 2; i < size; i++) {
-        if (array[i] < array[smallestIndex]) {
-            secondSmallestIndex = smallestIndex;
-            smallestIndex = i;
-        }
-        else if (array[i] < array[secondSmallestIndex]) {
-            secondSmallestIndex = i;
-        }
-    }
-}
-
 static inline Vec3 FindClosestPoint(Vec3 A, Vec3 B, Vec3 C) {
     Vec3 AB = SubVec(B, A);
-
     Vec3 AC = SubVec(C, A);
 
+    if (VecLength(AB) == 0) return A;
+
     float t = (AC.x * AB.x + AC.y * AB.y + AC.z * AB.z) / (AB.x * AB.x + AB.y * AB.y + AB.z * AB.z);
-    t = Clamp(t, -1.0f, 1.0f);
+    t = Clamp(t, 0.0f, 1.0f);
 
     Vec3 P;
     P.x = A.x + t * AB.x;

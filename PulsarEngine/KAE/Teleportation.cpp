@@ -14,13 +14,19 @@ void Teleportation(Kart::Physics& physics, u8 playerId) {
     KMP::Manager* kmp = KMP::Manager::sInstance;
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
-    if (KAE.waitForTeleport < kmp->areaSection->GetHolder(KAE.teleport)->raw->setting1) {
-        KAE.waitForTeleport += 1;
+    if (KAE.teleport > -1) {
+        const AREA* area = kmp->areaSection->GetHolder(KAE.teleport)->raw;
+        
+        KAE.tpTimer = area->setting1;
+        KAE.teleportCnptIndex = area->routeId;
+    }
+
+    if (KAE.tpTimer < 0) {
+        KAE.tpTimer -= 1;
         return;
     }
 
-    u8 routeId = kmp->areaSection->GetHolder(KAE.teleport)->raw->routeId;
-    KMP::Holder<CNPT>* holder = kmp->GetHolder<CNPT>(routeId);
+    KMP::Holder<CNPT>* holder = kmp->GetHolder<CNPT>(KAE.teleportCnptIndex);
 
     if (!holder || !holder->raw) return;
 
@@ -30,7 +36,6 @@ void Teleportation(Kart::Physics& physics, u8 playerId) {
     physics.mainRot.SetRPY(rot.x, rot.y, rot.z);
 
     KAE.teleported = true;
-    
 }
 
 void RotateSpeedAfterTP(Kart::Movement& movement, Kart::Physics& physics, u8 playerId) {
@@ -40,6 +45,7 @@ void RotateSpeedAfterTP(Kart::Movement& movement, Kart::Physics& physics, u8 pla
 
     KAE.waitForTeleport = 0;
     KAE.teleported = false;
+    KAE.flagLatched[8] = false;
 }
 
 } // Race

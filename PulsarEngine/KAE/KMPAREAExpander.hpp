@@ -28,6 +28,8 @@ struct KMPAREAExpander {
     // AREA detection
     bool flagPermStay[11];
     bool flagKCLStay[11];
+    bool flagLatched[11];
+    s16 latchedArea[11];
 
     s16 conditionalObject;
     s16 configurableGravity;
@@ -83,10 +85,11 @@ struct KMPAREAExpander {
     // Rail riding
     u16 routeId;
     u8 nextPoint;
-    bool direction;
+    u8 firstPoint;
+    float railSpeed;
     float jumpSpeed;
     bool jumped;
-
+    
     // Teleportation
     bool teleported;
     u16 waitForTeleport;
@@ -151,11 +154,25 @@ struct KMPAREAExpander {
     bool prevAirSpeedUp;
     bool prevAntiGrav;
 
+    float windPower;
+    Vec3 windDir;
+    u16 configGravMode;
+    u8 configGravCnptIndex;
+    float configGravStrength;
+    u16 areaPadding;
+    u16 tpTimer;
+    u8 teleportCnptIndex;
+    u8 pointGravCnptIndex;
+    float pointGravFalloff;
+    float pointGravStrength;
+    Vec3 pointGravVec;
+
     KMPAREAExpander();
     void Reset();
 };
 
 extern KMPAREAExpander KMPAREAExpand[12];
+extern float speedFactor;
 
 // In FrameRaceHook
 // General functions
@@ -164,62 +181,50 @@ void Effects(const Kart::Status& status, u8 playerId);
 void Safe();
 void KMP(Kart::Sub& sub, u8 playerId);
 void KMPAREAs();
-
-// Mechanics
-void GliderState(Kart::Physics& physics, u8 playerId);
-void GliderMovement(Kart::Movement& movement, u8 playerId);
-
-void AntiGravity(Kart::Movement& movement, u8 playerId);
-
-void PointGravity(Kart::Movement& movement, Kart::Physics& physics, u8 playerId);
-
-void AirBoost(Kart::Movement& movement, u8 playerId);
-
-void Wind(Kart::Physics& physics, u8 playerId);
-
-
 // Conditional objects 
 void ConditionalObjectFrameUpdate();
 void ConditionalObjectReset();
 bool ConditionalObjAction(u8 playerId);
 void CondObjPrevState();
 
-
-// Just before Physics::Update
-
-// point gravity
-Vec3 PointGravVec(Kart::Physics& physics, u8 playerId);
-
+// In EarlyPhysicsUpdate
 // configurable gravity
 void RespawnInTiltedGravity(Kart::Physics& physics, u8 playerId);
 void ConfigurableGravity(Kart::Physics& physics, u8 playerId);
-
-// railride
+// rail ride
 void RailRideReset(Kart::Movement& movement, u8 playerId);
 void DetermineNextPoint(Kart::Physics& physics, Kart::Movement& movement, u8 playerId);
-void RailRideStart(Kart::Physics& physics, u8 playerId);
+void RailRideStart(Kart::Movement& movement, Kart::Physics& physics, u8 playerId);
 void RailRidePhysics(Kart::Physics& physics, Kart::Movement& movement, u8 playerId);
+void RailRideCorrection(Kart::Physics& physics, u8 playerId);
 void RailRideRotation(Kart::Physics& physics, u8 playerId);
 void RailRideJumpStart(Input::State* inputState, Kart::Physics& physics, Kart::Movement& movement, Kart::Status& status, u8 playerId);
 void RailRideJumpPhysics(Kart::Movement& movement, Kart::Physics& physics, Kart::Status& status, u8 playerId);
 void RailRideStop(Kart::Movement& movement, u8 playerId);
-
 // anti gravity
+void AntiGravity(Kart::Movement& movement, u8 playerId);
 void AntiGravPhysics(Kart::Physics& physics, u8 playerId);
-
 // teleportation
 void Teleportation(Kart::Physics& physics, u8 playerId);
 void RotateSpeedAfterTP(Kart::Movement& movement, Kart::Physics& physics, u8 playerId);
-
+// airboost
+void AirBoost(Kart::Movement& movement, u8 playerId);
+// wind
+void Wind(Kart::Physics& physics, u8 playerId);
 // glider
+void GliderState(Kart::Movement& movement, Kart::Physics& physics, u8 playerId);
+void GliderMovement(Kart::Movement& movement, u8 playerId);
 void GliderGravity(Kart::Movement& movement, Kart::Physics& physics, u8 playerId);
 void GliderRotation(Kart::Movement& movement, Kart::Physics& physics, u8 playerId);
-//void UpdatePitch(Kart::Physics& physics, u8 playerId);
 void UpdateYaw(Kart::Physics& physics, u8 playerId);
 void UpdateRoll(Kart::Physics& physics, u8 playerId);
 void UpdateFlightDirection(Kart::Movement& movement, Kart::Physics& physics, u8 playerId);
 void UpdateLift(Kart::Movement& movement, Kart::Physics& physics, u8 playerId);
 void ExitGlider(Kart::Physics& physics, u8 playerId);
+
+// Other
+float GetTargetSpeed(KMPAREAExpander& KAE);
+float GetTargetAcceleration(KMPAREAExpander& KAE);
 
 } // Race
 } // MKWG

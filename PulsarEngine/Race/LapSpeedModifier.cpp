@@ -197,6 +197,8 @@ Kart::Stats* ApplySpeedModifier(KartId kartId, CharacterId characterId) {
     Kart::unknown_70 = 70.0f * factor;
     Kart::regularBoostAccel = 3.0f * factor;
 
+    MKWG::Race::speedFactor = factor;
+
     return stats;
 }
 kmCall(0x8058f670, ApplySpeedModifier);

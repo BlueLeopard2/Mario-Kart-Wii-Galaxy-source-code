@@ -13,15 +13,16 @@ namespace Race {
 void Wind(Kart::Physics& physics, u8 playerId) {
     KMP::Manager* kmp = KMP::Manager::sInstance;
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
-    const float dt = 1.0f / 60.0f;
 
-    if (KAE.windy) {
-        float windPower = kmp->areaSection->GetHolder(KAE.wind)->raw->setting2 / 100.0f;
-        Vec3 windDir = (kmp->areaSection->GetHolder(KAE.wind)->raw->rotation);
-        windDir.Normalize();
+    if (KAE.wind < -1) {
+        const AREA* area = kmp->areaSection->GetHolder(KAE.wind)->raw;
         
-        physics.speed2 = AddVec(physics.speed2, MultiplyVecByFloat(windDir, windPower*dt));
+        KAE.windPower = area->setting2 / 100.0f;
+        KAE.windDir = area->rotation;
+        KAE.windDir.Normalize();
     }
+        
+    physics.engineSpeed = AddVec(physics.engineSpeed, MultiplyVecByFloat(KAE.windDir, KAE.windPower));
 }
 
 } // Race
