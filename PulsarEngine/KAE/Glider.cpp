@@ -39,9 +39,9 @@ void GliderState(Kart::Movement& movement, Kart::Physics& physics, u8 playerId) 
 
     if (KAE.gliding < 0 && (KAE.ground || KAE.oob)) KAE.flagLatched[4] = false;
 
-    const bool shouldGlide = KAE.glider && KAE.air20 && !KAE.oob;
+    const bool shouldGlide = KAE.glider && !KAE.ground && !KAE.oob;
 
-    if (shouldGlide && !KAE.inGlider) EnterGlider(movement, physics, playerId);
+    if (shouldGlide) EnterGlider(movement, physics, playerId);
     else if (!shouldGlide && KAE.inGlider) ExitGlider(physics, playerId);
 }
 
@@ -134,7 +134,7 @@ void UpdateLift(Kart::Movement& movement, Kart::Physics& physics, u8 playerId) {
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
     if (KAE.gliding > -1) {
-        const AREA* area = kmp->areaSection->GetHolder(KAE.gliding)->raw;
+        const AREA* area = GetArea(KAE.gliding);
 
         KAE.upDown = (area->routeId == 1) ? 1.0f : -1.0f;
         KAE.gliderGravity = KAE.upDown * area->setting2 / 100.0f;
@@ -155,6 +155,5 @@ void UpdateLift(Kart::Movement& movement, Kart::Physics& physics, u8 playerId) {
 
     physics.gravity = KAE.gliderGravity + KAE.liftMemory;
 }
-
 } // Race
 } // MKWG

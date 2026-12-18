@@ -5,6 +5,8 @@
 #include <core/rvl/mtx/mtx.hpp>
 #include <MarioKartWii/Math/Vector.hpp>
 #include <KAE/KAEMath.hpp>
+#include <MarioKartWii/Kart/KartPhysics.hpp>
+#include <MarioKartWii/Effect/EffectMgr.hpp>
 
 // This is just a storage room so that everything is connected basically.
 
@@ -28,6 +30,7 @@ struct KMPAREAExpander {
     // Shared Gravity values
     float upDown;
     bool camera;
+    bool wheelieModified;
 
     // Conditional objects (AREA 0x0C)
     s16 conditionalObject;
@@ -59,11 +62,15 @@ struct KMPAREAExpander {
     // Glider (AREA 0x10)
     s16 gliding;
     bool glider;
-    bool inGlider;
+    bool inGlider;    
+    bool prevGlider;
+    bool glideWasGrounded;
+    float glideBaseSpeed;
     float gliderGravity;
     float liftMemory;
     float gliderYaw;
     float gliderRoll;
+    bool glidePending;
     Vec3 flightDir;
 
     // Wind (AREA 0x11)
@@ -82,6 +89,7 @@ struct KMPAREAExpander {
     s16 rail;
     bool onRail;
     bool isRailRiding;
+    bool prevOnRail;
     bool lastPointReached;
     u8 routeId;
     u16 nextPoint;
@@ -126,6 +134,8 @@ struct KMPAREAExpander {
     bool air20;
     bool respawn;
     bool hit;
+    bool cannon;
+    bool remote;
 
     bool mushroom;
     bool star;
@@ -141,11 +151,12 @@ struct KMPAREAExpander {
     float zInput;
 
     u32 kclFlag;
+    u32 lastKclFlag;
     Vec3 floorNormal;
     Vec3 floorNormal0;
 
     // Previous-frame copies (filled in PrevPhysicsState)
-    bool prevOnRail;
+    bool prevGround;
     bool prevHop;
     bool prevMega;
     bool prevMushroom;
@@ -218,8 +229,14 @@ void UpdateLift(Kart::Movement& movement, Kart::Physics& physics, u8 playerId);
 void ExitGlider(Kart::Physics& physics, u8 playerId);
 
 // Other
+bool IsExpanderTrack();
+const AREA* GetArea(s16 idx);
+
 float GetTargetSpeed(KMPAREAExpander& KAE);
 float GetTargetAcceleration(KMPAREAExpander& KAE);
+
+u8 FindPlayerByPhysics(Kart::Physics& physics);
+void SetWheelieSteepness(bool mechanic, u8 playerId);
 
 } // Race
 } // MKWG

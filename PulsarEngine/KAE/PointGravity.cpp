@@ -14,7 +14,7 @@ void PointGravity(Kart::Physics& physics, u8 playerId) {
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
     if (KAE.pointGravity > -1) {
-        const AREA* area = kmp->areaSection->GetHolder(KAE.pointGravity)->raw;
+        const AREA* area = GetArea(KAE.pointGravity);
         
         KAE.pointGravFalloff = area->setting1;
         KAE.pointGravCnptIndex = area->routeId;
@@ -46,6 +46,11 @@ void PointGravity(Kart::Physics& physics, u8 playerId) {
         physics.speed0 = AddVec(physics.speed0, KAE.pointGravVec);
         if (KAE.air20) physics.rotVec2.x = physics.rotVec2.y = physics.rotVec2.z = 0.0f;
     } else physics.speed0 = Vec3(0,0,0); // Stops bouncing
+
+    Vec3 normal = MultiplyVecByFloat(KAE.pointGravVec, -1);
+    normal.Normalize();
+
+    MatchPitchAndRollToGround(physics, normal);
 
     physics.stabilizationFactor = 0.0f; // Set physics.stabilizationFactor to 0 so Nintendo doesn't change the rotation
     physics.gravity = 0.0f;

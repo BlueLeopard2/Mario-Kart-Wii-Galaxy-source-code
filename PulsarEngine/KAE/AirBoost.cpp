@@ -3,7 +3,6 @@
 #include <KAE/KMPAREAExpander.hpp>
 
 // AirBoost [BlueLeopard]
-// This is simply a boost in the air.
 namespace MKWG {
 namespace Race {
 

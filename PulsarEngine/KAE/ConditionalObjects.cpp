@@ -429,15 +429,11 @@ void ResetConditionalObjectsTrackState() {
     ConditionalObjectReset();
 }
 
-static KMPAREAExpander &GetKAE(u8 playerId) {
-    return KMPAREAExpand[playerId];
-}
-
-static bool ReadAreaConditionalParams(s16 areaIdx, AreaConditionalParams &out) {
+static bool ReadAreaConditionalParams(AreaConditionalParams &out, KMPAREAExpander& KAE) {
     const KMP::Manager *kmp = KMP::Manager::sInstance;
 
-    if (areaIdx > -1) {
-        const AREA* area = kmp->areaSection->GetHolder(areaIdx)->raw;
+    if (KAE.conditionalObject > -1) {
+        const AREA* area = GetArea(KAE.conditionalObject);
         
         const u16 enemyRouteId = area->enemyRouteId;
         out.matchId = area->routeId;
@@ -461,7 +457,7 @@ bool ConditionalObjAction(u8 playerId) {
     if (playerId >= 12)
         return false;
 
-    KMPAREAExpander &KAE = GetKAE(playerId);
+    KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
     const RaceinfoPlayer *raceInfoPlayer = raceInfo->players[playerId];
     if (raceInfoPlayer == nullptr)
@@ -475,7 +471,7 @@ bool ConditionalObjAction(u8 playerId) {
         return false;
 
     AreaConditionalParams params;
-    if (!ReadAreaConditionalParams(KAE.conditionalObject, params))
+    if (!ReadAreaConditionalParams(params, KAE))
         return false;
 
     u16 currentLap = raceInfoPlayer->currentLap;
@@ -577,11 +573,11 @@ void ConditionalObjectFrameUpdate() {
 
     // 1) rising edge into an AREA -> queue its action
     for (u8 playerId = 0; playerId < kartManager->playerCount; playerId++) {
-        KMPAREAExpander &KAE = GetKAE(playerId);
+        KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
         if (KAE.condObj && !KAE.prevCondObj && ConditionalObjAction(playerId)) {
             AreaConditionalParams params;
-            if (!ReadAreaConditionalParams(KAE.conditionalObject, params))
+            if (!ReadAreaConditionalParams(params, KAE))
                 continue;
 
             PushPending(params.matchId, params.action, params.forEveryone, playerId, params.delayFrames, params.durationFrames);
@@ -627,7 +623,7 @@ void CondObjPrevState() {
         return;
 
     for (u8 playerId = 0; playerId < kartManager->playerCount; playerId++) {
-        KMPAREAExpander &KAE = GetKAE(playerId);
+        KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
         KAE.prevCondObj = KAE.condObj && ConditionalObjAction(playerId);
     }

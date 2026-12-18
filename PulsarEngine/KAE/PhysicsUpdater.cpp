@@ -22,25 +22,21 @@ void PrevPhysicsState(u8 playerId) {
     KAE.prevOob = KAE.oob;
     KAE.prevAirSpeedUp = KAE.airSpeedUp;
     KAE.prevAntiGrav = KAE.antiGrav;
+    KAE.prevGlider = KAE.glider;
+    KAE.prevGround = KAE.ground;
 }
 
 static void EarlyPhysicsUpdate(Kart::Physics& physics, float dt, float maxSpeed, int air) {
     KMP::Manager* kmp = KMP::Manager::sInstance;
     Kart::Manager* kartManager = Kart::Manager::sInstance;
-    u8 playerId = 0;
+    if (!kmp || !kartManager) return;
 
-    if (!kmp || !kartManager) {
+    if (!IsExpanderTrack()) {
         physics.Update(false, dt, maxSpeed);
         return;
     }
 
-    for (u8 i = 0; i < kartManager->playerCount; i++) {
-        Kart::Player* player = kartManager->GetKartPlayer(i);
-        if (player && &player->GetPhysics() == &physics) {
-            playerId = i;
-            break;
-        }
-    }
+    const u8 playerId = FindPlayerByPhysics(physics);
 
     Kart::Player* player = kartManager->GetKartPlayer(playerId);
     if (!player) return;
@@ -52,16 +48,6 @@ static void EarlyPhysicsUpdate(Kart::Physics& physics, float dt, float maxSpeed,
 
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
-    AntiGravity(*movement, playerId);
-    if (!KAE.isRespawning) {
-        if (KAE.configGrav) ConfigurableGravity(physics, playerId);
-        if (KAE.pointGrav) PointGravity(physics, playerId);
-        if (KAE.antiGrav) AntiGravPhysics(physics, playerId);
-    }
-    
-    
-    if (KAE.antiGrav || KAE.configGrav || KAE.pointGrav) RespawnInTiltedGravity(physics, playerId);
-
     GliderState(*movement, physics, playerId);
     if (KAE.inGlider) {
         GliderMovement(*movement, playerId);
@@ -70,6 +56,21 @@ static void EarlyPhysicsUpdate(Kart::Physics& physics, float dt, float maxSpeed,
         UpdateFlightDirection(*movement, physics, playerId);
         UpdateLift(*movement, physics, playerId);
     }
+    
+    if (!KAE.isRespawning) {
+        if (KAE.configGrav) ConfigurableGravity(physics, playerId);
+        if (KAE.pointGrav) PointGravity(physics, playerId);
+        if (KAE.antiGrav) {
+            AntiGravity(*movement, playerId);
+            AntiGravPhysics(physics, playerId);
+        }
+    }
+
+    if (!KAE.configGrav && !KAE.pointGrav && !KAE.antiGrav) {
+        KAE.camera = false;
+        SetWheelieSteepness(false, playerId);
+    }
+    else RespawnInTiltedGravity(physics, playerId);
 
     AirBoost(*movement, playerId);
     

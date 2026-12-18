@@ -40,9 +40,12 @@ void DetermineNextPoint(Kart::Physics& physics, Kart::Movement& movement, u8 pla
 
     if (!KAE.isRailRiding || KAE.nextPoint == 0) return;
 
+    KMP::Holder<POTI>* holder = kmp->potiSection->GetHolder(KAE.routeId);
+    if (!holder) return;
+
     // start of nextPoint is already detemined in RailRideStart
-    Vec3 A = kmp->potiSection->GetHolder(KAE.routeId)->raw->points[KAE.nextPoint - 1].position;
-    Vec3 B = kmp->potiSection->GetHolder(KAE.routeId)->raw->points[KAE.nextPoint].position;
+    Vec3 A = holder->raw->points[KAE.nextPoint - 1].position;
+    Vec3 B = holder->raw->points[KAE.nextPoint].position;
 
     Vec3 dir = SubVec(B, physics.position);
 
@@ -52,7 +55,7 @@ void DetermineNextPoint(Kart::Physics& physics, Kart::Movement& movement, u8 pla
     if ((Dot(SubVec(physics.position, B), segDir) > 0.0f) || VecLength(dir) < 75.0f) {
         KAE.nextPoint += 1;
     }
-    if (KAE.nextPoint == (kmp->potiSection->GetHolder(KAE.routeId)->raw->pointCount) || (kmp->potiSection->GetHolder(KAE.routeId)->raw->points[KAE.nextPoint -1].settings[1] > 0 && KAE.firstPoint != KAE.nextPoint)) {
+    if (KAE.nextPoint == (holder->raw->pointCount) || (holder->raw->points[KAE.nextPoint -1].settings[1] > 0 && KAE.firstPoint != KAE.nextPoint)) {
         RailRideEject(movement, playerId);
         KAE.lastPointReached = true;
         KAE.isRailRiding = false;
@@ -68,7 +71,8 @@ void RailRideStart(Kart::Movement& movement, Kart::Physics& physics, u8 playerId
 
         KAE.routeId = kmp->areaSection->GetHolder(i)->raw->routeId;
 
-        if (!kmp->potiSection->GetHolder(KAE.routeId)) continue;
+        KMP::Holder<POTI>* holder = kmp->potiSection->GetHolder(KAE.routeId);
+        if (!holder) continue;
 
         bool pointFound = false;
         float smallestDistance = 250.0f;
@@ -76,9 +80,9 @@ void RailRideStart(Kart::Movement& movement, Kart::Physics& physics, u8 playerId
         Vec3 bestPoint = Vec3(0,0,0);
         Vec3 bestDirection = Vec3(0,0,0);
 
-        for (u8 j = 0; j < kmp->potiSection->GetHolder(KAE.routeId)->raw->pointCount - 1; j++) {
-            Vec3 A = kmp->potiSection->GetHolder(KAE.routeId)->raw->points[j].position;
-            Vec3 B = kmp->potiSection->GetHolder(KAE.routeId)->raw->points[j + 1].position;
+        for (u8 j = 0; j < holder->raw->pointCount - 1; j++) {
+            Vec3 A = holder->raw->points[j].position;
+            Vec3 B = holder->raw->points[j + 1].position;
 
             Vec3 direction = SubVec(B, A);
             Vec3 closestPoint = FindClosestPoint(A, B, physics.position);
@@ -153,9 +157,13 @@ void RailRidePhysics(Kart::Physics& physics, Kart::Movement& movement, u8 player
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
     if (KAE.bullet || KAE.hit) return;
+
+    KMP::Holder<POTI>* holder = kmp->potiSection->GetHolder(KAE.routeId);
+    if (!holder) return;
+
     movement.engineSpeed = movement.acceleration = 0.0f;
 
-    Vec3 desiredDir = SubVec(kmp->potiSection->GetHolder(KAE.routeId)->raw->points[KAE.nextPoint].position, physics.position);
+    Vec3 desiredDir = SubVec(holder->raw->points[KAE.nextPoint].position, physics.position);
     desiredDir.Normalize();
 
     Vec3 floorNormal = KAE.floorNormal;
@@ -175,7 +183,7 @@ void RailRidePhysics(Kart::Physics& physics, Kart::Movement& movement, u8 player
     KAE.railSpeed += Clamp(targetSpeed - KAE.railSpeed, -maxAcceleration, maxAcceleration);
     float speed = KAE.railSpeed * alignment;
 
-    float speedMultiplier = kmp->potiSection->GetHolder(KAE.routeId)->raw->points[KAE.nextPoint - 1].settings[0] / 100.0f;
+    float speedMultiplier = holder->raw->points[KAE.nextPoint - 1].settings[0] / 100.0f;
     if (speedMultiplier == 0.0f) speedMultiplier = 1.0f;
     
     physics.speed2 = physics.speed3 = Vec3(0,0,0);
@@ -189,8 +197,11 @@ void RailRideCorrection(Kart::Physics& physics, u8 playerId) {
 
     if (!KAE.isRailRiding || KAE.nextPoint == 0 || KAE.bullet || KAE.hit) return;
 
-    Vec3 A = kmp->potiSection->GetHolder(KAE.routeId)->raw->points[KAE.nextPoint - 1].position;
-    Vec3 B = kmp->potiSection->GetHolder(KAE.routeId)->raw->points[KAE.nextPoint].position;
+    KMP::Holder<POTI>* holder = kmp->potiSection->GetHolder(KAE.routeId);
+    if (!holder) return;
+
+    Vec3 A = holder->raw->points[KAE.nextPoint - 1].position;
+    Vec3 B = holder->raw->points[KAE.nextPoint].position;
 
     Vec3 dir = Vec3(B.x - A.x, 0.0f, B.z - A.z);
     if (VecLength(dir) < 1.0f) return;
@@ -207,8 +218,11 @@ void RailRideRotation(Kart::Physics& physics, u8 playerId) {
     KMP::Manager* kmp = KMP::Manager::sInstance;
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
-    Vec3 A = kmp->potiSection->GetHolder(KAE.routeId)->raw->points[KAE.nextPoint - 1].position;
-    Vec3 B = kmp->potiSection->GetHolder(KAE.routeId)->raw->points[KAE.nextPoint].position;
+    KMP::Holder<POTI>* holder = kmp->potiSection->GetHolder(KAE.routeId);
+    if (!holder) return;
+
+    Vec3 A = holder->raw->points[KAE.nextPoint - 1].position;
+    Vec3 B = holder->raw->points[KAE.nextPoint].position;
 
     Vec3 desiredDir = SubVec(B, A);
     desiredDir.Normalize();

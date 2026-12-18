@@ -15,7 +15,7 @@ void Teleportation(Kart::Physics& physics, u8 playerId) {
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
     if (KAE.teleport > -1) {
-        const AREA* area = kmp->areaSection->GetHolder(KAE.teleport)->raw;
+        const AREA* area = GetArea(KAE.teleport);
         
         KAE.tpTimerFrames = area->setting1;
         KAE.teleportCnptIndex = area->routeId;
@@ -27,7 +27,6 @@ void Teleportation(Kart::Physics& physics, u8 playerId) {
     }
 
     KMP::Holder<CNPT>* holder = kmp->GetHolder<CNPT>(KAE.teleportCnptIndex);
-
     if (!holder || !holder->raw) return;
 
     physics.position = holder->raw->destPos;

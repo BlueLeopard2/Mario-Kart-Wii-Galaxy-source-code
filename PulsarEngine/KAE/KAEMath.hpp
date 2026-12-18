@@ -84,6 +84,35 @@ static inline Vec3 MultiplyVecByVec(const Vec3 a, const Vec3 b) {
     );
 }
 
+inline Vec3 Rotate(const Quat& q, float x, float y, float z) {
+    const float tx = q.y * z - q.z * y + q.w * x;
+    const float ty = q.z * x - q.x * z + q.w * y;
+    const float tz = q.x * y - q.y * x + q.w * z;
+    return Vec3(x + 2.0f * (q.y * tz - q.z * ty), y + 2.0f * (q.z * tx - q.x * tz), z + 2.0f * (q.x * ty - q.y * tx));
+}
+
+// a x b (Hamilton product)
+inline void QuatMul(const Quat& a, const Quat& b, Quat& out) {
+    const float w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    const float x = a.y * b.z + a.x * b.w + a.w * b.x - a.z * b.y;
+    const float y = a.z * b.x + a.y * b.w + a.w * b.y - a.x * b.z;
+    const float z = a.x * b.y + a.z * b.w + a.w * b.z - a.y * b.x;
+    out.x = x; out.y = y; out.z = z; out.w = w;
+}
+
+inline Vec3 Horizontal(const Vec3& v, const Vec3& fallback) {
+    Vec3 out = Vec3(v.x, 0.0f, v.z);
+    if (out.x * out.x + out.z * out.z < 0.000001f) {
+        out.x = fallback.x;
+        out.z = fallback.z;
+    }
+    Vec3 x = out; 
+    x.Normalize();
+    
+    if (VecLength(x) <= 0.0f) out.z = 1.0f;
+    return out;
+}
+
 static inline Vec3 Cross(const Vec3& a, const Vec3& b) {
     return Vec3(
         a.y * b.z - a.z * b.y,

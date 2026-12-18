@@ -64,7 +64,7 @@ void ConfigurableGravity(Kart::Physics& physics, u8 playerId) {
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
     if (KAE.configurableGravity > -1) {
-        const AREA* area = kmp->areaSection->GetHolder(KAE.configurableGravity)->raw;
+        const AREA* area = GetArea(KAE.configurableGravity);
         
         KAE.configGravMode = area->enemyRouteId; // 0 = normal, 1 = direction from CNPT rotation
         KAE.configGravCnptIndex = area->routeId;
@@ -95,6 +95,11 @@ void ConfigurableGravity(Kart::Physics& physics, u8 playerId) {
         physics.speed0 = AddVec(physics.speed0, KAE.configGravVec);
         if (KAE.air20) physics.rotVec2.x = physics.rotVec2.y = physics.rotVec2.z = 0.0f;
     } else physics.speed0 = Vec3(0,0,0); // Stops bouncing
+
+    Vec3 normal = MultiplyVecByFloat(KAE.configGravVec, -1);
+    normal.Normalize();
+
+    MatchPitchAndRollToGround(physics, normal);
 
     physics.stabilizationFactor = 0.0f; // Set physics.stabilizationFactor to 0 so Nintendo doesn't change the rotation
     physics.gravity = 0.0f;

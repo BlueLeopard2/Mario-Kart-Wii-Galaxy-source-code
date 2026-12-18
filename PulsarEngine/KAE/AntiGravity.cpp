@@ -16,25 +16,15 @@
 namespace MKWG {
 namespace Race {
 
-kmRuntimeUse(0x808B5AE8); // wheelie steepness changer [Gab]
-
-static bool IsAntiGravPhysics(const Kart::Physics* physics) {
-    Kart::Manager* kartManager = Kart::Manager::sInstance;
-    if (!kartManager || physics == 0) return false;
-
-    for (u8 i = 0; i < kartManager->playerCount; i++) {
-        Kart::Player* player = kartManager->GetKartPlayer(i);
-        if (player && &player->GetPhysics() == physics) {
-            return KMPAREAExpand[i].antiGrav;
-        }
-    }
-    return false;
-}
+kmRuntimeUse(0x808b5ae8); //wheelie steepness changer, used for anti-gravity [Gab]
 
 void ApplyWheelSuspensionAntiGrav(Kart::Physics* physics, const Vec3& suspTop, const Vec3& Flinear, const Vec3& Frot, bool ignoreX) {
     if (physics == nullptr) return;
 
-    if (IsAntiGravPhysics(physics)) physics->normalAcceleration = Frot;
+    const u8 playerId = FindPlayerByPhysics(*physics);
+    KMPAREAExpander& KAE = KMPAREAExpand[playerId];
+
+    if (KAE.antiGrav) physics->normalAcceleration = Frot;
     else physics->normalAcceleration.y += Flinear.y;
     
     Vec3 fBody;
@@ -56,21 +46,18 @@ void AntiGravity(Kart::Movement& movement, u8 playerId) {
     KMP::Manager* kmp = KMP::Manager::sInstance;
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
-    if (KAE.antiGrav) {
-        if (!KAE.prevAntiGrav) {
-            KAE.antiGravVec = Vec3(0.0f, -1.3f, 0.0f);
-            kmRuntimeWrite16A(0x808B5AE8, 0x4000); // steepness doesn't matter for wheelie [Gab], doesn't work completely, some weirder angles still don't work.
-            if (!KAE.isRespawning) KAE.camera = (kmp->areaSection->GetHolder(KAE.antiGravity)->raw->camera == 1) ? true : false;
-        }
+    if (!KAE.prevAntiGrav) {
+        KAE.antiGravVec = Vec3(0.0f, -1.3f, 0.0f);
 
-        if (KAE.ground) {
-            const float antiGravityStrength = 1.3f;
-            KAE.antiGravVec = MultiplyVecByFloat(KAE.floorNormal, -antiGravityStrength);
-        }
+        const AREA* area = GetArea(KAE.antiGravity);
+        if (!KAE.isRespawning && area != nullptr) {
+            SetWheelieSteepness(KAE.antiGravity, playerId);
+            KAE.camera = (area->camera == 1);
+        } 
     }
-    else if (KAE.prevAntiGrav) {
-        kmRuntimeWrite16A(0x808B5AE8, 0x3F00); // normal wheelie steepness [Gab]
-        KAE.camera = false;
+    if (KAE.ground) {
+        const float antiGravityStrength = 1.3f;
+        KAE.antiGravVec = MultiplyVecByFloat(KAE.floorNormal, -antiGravityStrength);
     }
 }
 
