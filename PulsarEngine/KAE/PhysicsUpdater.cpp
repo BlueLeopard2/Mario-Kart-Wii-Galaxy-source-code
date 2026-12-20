@@ -91,9 +91,9 @@ static void EarlyPhysicsUpdate(Kart::Physics& physics, float dt, float maxSpeed,
     if ((!KAE.onRail || (KAE.air20) && !KAE.isRailRiding) && !KAE.jumped) RailRideReset(*movement, playerId);
     if (!KAE.ground) KAE.lastPointReached = false;
 
-    if (KAE.teleported) RotateSpeedAfterTP(*movement, physics, playerId);
-    if (KAE.portal) Teleportation(physics, playerId);
-    if (!KAE.portal) KAE.tpTimer = 0;
+    if (KAE.portal) Teleportation(*movement, physics, *status, playerId);
+
+    if (KAE.ground) OS::Report("physics.position.y: %f", physics.position.y);
     
     PrevPhysicsState(playerId);
 

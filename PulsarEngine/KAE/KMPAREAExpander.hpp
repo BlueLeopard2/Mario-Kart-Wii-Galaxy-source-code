@@ -211,8 +211,7 @@ void AntiGravPhysics(Kart::Physics& physics, u8 playerId);
 // point gravity
 void PointGravity(Kart::Physics& physics, u8 playerId);
 // teleportation
-void Teleportation(Kart::Physics& physics, u8 playerId);
-void RotateSpeedAfterTP(Kart::Movement& movement, Kart::Physics& physics, u8 playerId);
+void Teleportation(Kart::Movement& movement, Kart::Physics& physics, Kart::Status& status, u8 playerId);
 // airboost
 void AirBoost(Kart::Movement& movement, u8 playerId);
 // wind

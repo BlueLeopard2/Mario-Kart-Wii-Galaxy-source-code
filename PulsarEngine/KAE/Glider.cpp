@@ -119,6 +119,7 @@ void UpdateFlightDirection(Kart::Movement& movement, Kart::Physics& physics, u8 
 
     KAE.flightDir = AddVec(KAE.flightDir, MultiplyVecByFloat(SubVec(forward, KAE.flightDir), follow));
     KAE.flightDir.Normalize();
+    
     movement.dir.x = KAE.flightDir.x;
     movement.dir.z = KAE.flightDir.z;
     movement.lastDir.x = KAE.flightDir.x;

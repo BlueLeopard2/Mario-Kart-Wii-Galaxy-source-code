@@ -355,6 +355,7 @@ void Flags(const Kart::Status& status, u8 playerId) {
 
     KAE.kclFlag = 0;
     u16 wheelCount = status.link->GetWheelCount0();
+
     for (u8 i = 0; i < wheelCount; i++) {
         Kart::CollisionData& floorData = status.link->GetWheelPhysicsCollisionData(i);
 
@@ -400,9 +401,10 @@ float GetTargetSpeed(KMPAREAExpander& KAE) {
 
     if (KAE.mega || KAE.tc) speed = 95.0f * speedFactor;
     if (KAE.star) speed = 105.0f * speedFactor;
-    if (KAE.feather) speed = 85;
+    if (KAE.feather) speed = 85.0f;
     if (KAE.mushroom) speed *= 1.4f;
-    if (!KAE.mushroom && KAE.mtBoost) speed *= 1.2f;
+    if (!KAE.mushroom && KAE.boost) speed *= 1.3f;
+    if (!KAE.mushroom && !KAE.boost && KAE.mtBoost) speed *= 1.2f;
     // purple mt should be *=1.32f
     if (KAE.shocked) speed *= 0.7f;
 

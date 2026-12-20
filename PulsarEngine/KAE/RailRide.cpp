@@ -86,7 +86,7 @@ void RailRideStart(Kart::Movement& movement, Kart::Physics& physics, u8 playerId
 
             Vec3 direction = SubVec(B, A);
             Vec3 closestPoint = FindClosestPoint(A, B, physics.position);
-            Vec3 distance = SubVec(Vec3(physics.position.x, 0.0f, physics.position.z), Vec3(closestPoint.x, 0.0f, closestPoint.z));
+            Vec3 distance = SubVec(Vec3(physics.position.x, physics.position.y, physics.position.z), Vec3(closestPoint.x, closestPoint.y, closestPoint.z));
             
             float length = VecLength(distance);
 
@@ -186,8 +186,9 @@ void RailRidePhysics(Kart::Physics& physics, Kart::Movement& movement, u8 player
     float speedMultiplier = holder->raw->points[KAE.nextPoint - 1].settings[0] / 100.0f;
     if (speedMultiplier == 0.0f) speedMultiplier = 1.0f;
     
-    physics.speed2 = physics.speed3 = Vec3(0,0,0);
     if (KAE.ground) physics.speed0 = Vec3(0,0,0);
+    physics.speed2 = physics.speed3 = Vec3(0,0,0);
+    
     physics.engineSpeed = MultiplyVecByFloat(forward, speed * speedMultiplier);
 }
 
@@ -271,7 +272,7 @@ void RailRideJumpStart(Input::State* inputState, Kart::Physics& physics, Kart::M
 
         float rightForce = 4.0f;
         KAE.sideVel = MultiplyVecByFloat(right, -railRideJumpDir * rightForce);
-        float upForce = 4.0f;
+        float upForce = 5.0f;
         KAE.upVel = MultiplyVecByFloat(up, upForce);
     }
 }

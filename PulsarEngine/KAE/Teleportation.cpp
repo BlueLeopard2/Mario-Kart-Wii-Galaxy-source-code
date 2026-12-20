@@ -6,17 +6,16 @@
 #include <KAE/KMPAREAExpander.hpp>
 
 // Teleportation [BlueLeopard]
-// This one works really well in my opinion, if I could, I would make it possible to have an animation while teleporting / also making sure the camera angle teleports with the player, but looking at only physics it works really well.
 namespace MKWG {
 namespace Race {
 
-void Teleportation(Kart::Physics& physics, u8 playerId) {
+void Teleportation(Kart::Movement& movement, Kart::Physics& physics, Kart::Status& status, u8 playerId) {
     KMP::Manager* kmp = KMP::Manager::sInstance;
     KMPAREAExpander& KAE = KMPAREAExpand[playerId];
 
     if (KAE.teleport > -1) {
         const AREA* area = GetArea(KAE.teleport);
-        
+
         KAE.tpTimerFrames = area->setting1;
         KAE.teleportCnptIndex = area->routeId;
     }
@@ -29,21 +28,34 @@ void Teleportation(Kart::Physics& physics, u8 playerId) {
     KMP::Holder<CNPT>* holder = kmp->GetHolder<CNPT>(KAE.teleportCnptIndex);
     if (!holder || !holder->raw) return;
 
+    u16 wheelCount = KAE.wheelie ? 1 : status.link->GetWheelCount1();
+    float wheelOffset = 0.0f;
+
+    Vec3 oldUp = GetUp(physics.mainRot);
+
+    for (u16 i = 0; i < wheelCount; i++) {
+        Kart::WheelPhysics& wheelPhysics = status.link->GetWheelPhysics(i);
+
+        Vec3 relativePosition = SubVec(wheelPhysics.position, physics.position);
+        wheelOffset -= Dot(relativePosition, oldUp);
+        wheelOffset += 2 * wheelPhysics.bspWheel->radius;
+    }
+
+    if (wheelCount > 0) wheelOffset /= wheelCount;
+    
     physics.position = holder->raw->destPos;
 
-    Vec3 rot = MultiplyVecByFloat(holder->raw->angle, 3.14159265358979323846f / 180.0f);
+    Vec3 rot = MultiplyVecByFloat(holder->raw->angle, 3.1415926535897932384626433f / 180.0f);
     physics.mainRot.SetRPY(rot.x, rot.y, rot.z);
 
-    KAE.teleported = true;
-}
+    Vec3 newUp = GetUp(physics.mainRot);
+    physics.position = AddVec(physics.position, MultiplyVecByFloat(newUp, wheelOffset));
+    physics.speed0 = Vec3(0,0,0);
 
-void RotateSpeedAfterTP(Kart::Movement& movement, Kart::Physics& physics, u8 playerId) {
-    KMPAREAExpander& KAE = KMPAREAExpand[playerId];
-    
+    MatchPitchAndRollToGround(physics, rot);
     SnapSpeedToRotation(movement, physics);
 
     KAE.tpTimer = 0;
-    KAE.teleported = false;
     KAE.flagLatched[8] = false;
 }
 
