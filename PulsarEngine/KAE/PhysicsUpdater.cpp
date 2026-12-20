@@ -93,8 +93,6 @@ static void EarlyPhysicsUpdate(Kart::Physics& physics, float dt, float maxSpeed,
 
     if (KAE.portal) Teleportation(*movement, physics, *status, playerId);
 
-    if (KAE.ground) OS::Report("physics.position.y: %f", physics.position.y);
-    
     PrevPhysicsState(playerId);
 
     physics.Update(false, dt, maxSpeed);
